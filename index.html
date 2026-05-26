@@ -1,0 +1,830 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="theme-color" content="#0a0a14">
+  <title>NeonHands v9</title>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Rajdhani:wght@300;500;700&display=swap');
+    * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body { width: 100%; height: 100%; background: #0a0a14; font-family: 'Share Tech Mono', monospace; overflow: hidden; touch-action: none; }
+
+    #start-screen {
+      position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
+      background: #0a0a14; z-index: 100; gap: 16px; padding: 24px 20px;
+    }
+    .logo { font-size: clamp(2rem, 8vw, 4rem); color: #a0e8af; letter-spacing: 6px; text-shadow: 0 0 20px rgba(160,232,175,0.4); }
+    .sub { font-family: 'Rajdhani', sans-serif; font-size: 0.85rem; color: #6b8cae; letter-spacing: 8px; }
+    .panel { width: 100%; max-width: 440px; background: rgba(10,10,20,0.9); border: 1px solid rgba(107,140,174,0.2); padding: 20px; position: relative; }
+    .panel::before { content: ''; position: absolute; top: 0; left: 0; width: 40px; height: 1px; background: #a0e8af; }
+    .panel-title { color: #6b8cae; font-size: 0.7rem; letter-spacing: 3px; margin-bottom: 16px; text-transform: uppercase; }
+    .panel-status { font-size: 0.75rem; margin-top: 12px; min-height: 1.2rem; color: #4a5568; }
+    .panel-status.ok { color: #a0e8af; } .panel-status.wait { color: #d4a373; } .panel-status.err { color: #e07a5f; }
+    .btn { padding: 14px 40px; font-size: 0.85rem; font-family: 'Share Tech Mono', monospace; border: 1px solid; cursor: pointer; letter-spacing: 3px; touch-action: manipulation; -webkit-appearance: none; transition: all 0.2s; min-width: 260px; text-transform: uppercase; background: transparent; }
+    .btn-green { color: #a0e8af; border-color: rgba(160,232,175,0.3); }
+    .btn-green:hover { background: rgba(160,232,175,0.1); border-color: #a0e8af; }
+    .btn-green:active { background: rgba(160,232,175,0.2); }
+    .btn-green:disabled { color: #333; border-color: #222; }
+    .btn-amber { color: #d4a373; border-color: rgba(212,163,115,0.3); }
+    .btn-amber:hover { background: rgba(212,163,115,0.1); border-color: #d4a373; }
+    .btn-sm { padding: 8px 20px; font-size: 0.7rem; min-width: auto; }
+    input[type="text"] { width: 100%; padding: 10px 12px; background: rgba(107,140,174,0.05); border: 1px solid rgba(107,140,174,0.15); color: #a0e8af; font-family: 'Share Tech Mono', monospace; font-size: 0.75rem; margin-top: 6px; }
+    input::placeholder { color: #333; } input:focus { outline: none; border-color: rgba(160,232,175,0.4); }
+
+    #game-ui { display: none; position: fixed; inset: 0; background: #0a0a14; }
+    #composite-canvas { position: absolute; top: 0; left: 0; width: 100%; height: 100%; z-index: 1; }
+    #fx-canvas { position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; z-index: 10; }
+    .scanlines { position: absolute; inset: 0; z-index: 15; pointer-events: none; background: repeating-linear-gradient(0deg, transparent, transparent 2px, rgba(0,0,0,0.03) 2px, rgba(0,0,0,0.03) 4px); }
+
+    #hud-layer { position: absolute; inset: 0; z-index: 20; pointer-events: none; }
+    .corner { position: absolute; width: 20px; height: 20px; pointer-events: none; }
+    .corner.tl { top: 40px; left: 10px; border-top: 1px solid rgba(107,140,174,0.3); border-left: 1px solid rgba(107,140,174,0.3); }
+    .corner.tr { top: 40px; right: 10px; border-top: 1px solid rgba(107,140,174,0.3); border-right: 1px solid rgba(107,140,174,0.3); }
+    .corner.bl { bottom: 130px; left: 10px; border-bottom: 1px solid rgba(107,140,174,0.3); border-left: 1px solid rgba(107,140,174,0.3); }
+    .corner.br { bottom: 130px; right: 10px; border-bottom: 1px solid rgba(107,140,174,0.3); border-right: 1px solid rgba(107,140,174,0.3); }
+
+    #top-bar { position: absolute; top: 0; left: 0; right: 0; height: 36px; background: rgba(10,10,20,0.8); border-bottom: 1px solid rgba(107,140,174,0.1); display: flex; align-items: center; justify-content: space-between; padding: 0 16px; }
+    .top-left { color: #a0e8af; font-size: 0.75rem; letter-spacing: 2px; }
+    .top-right { display: flex; gap: 16px; align-items: center; font-size: 0.7rem; }
+    .top-item { color: #6b8cae; } .top-item.active { color: #a0e8af; }
+    .top-dot { width: 6px; height: 6px; border-radius: 50%; background: #333; display: inline-block; margin-right: 4px; }
+    .top-dot.on { background: #a0e8af; box-shadow: 0 0 6px #a0e8af; }
+    .top-dot.rec { background: #e07a5f; box-shadow: 0 0 6px #e07a5f; animation: blink 1s infinite; }
+    @keyframes blink { 0%,100%{opacity:1} 50%{opacity:0.3} }
+
+    #beat-indicator {
+      position: absolute; top: 36px; left: 0; right: 0; height: 4px;
+      display: flex; z-index: 21; pointer-events: none;
+    }
+    .beat-segment {
+      flex: 1; height: 100%; background: rgba(107,140,174,0.08);
+      border-right: 1px solid rgba(10,10,20,0.8);
+      transition: background 0.05s;
+    }
+    .beat-segment.active {
+      background: rgba(160,232,175,0.6);
+      box-shadow: 0 0 8px rgba(160,232,175,0.4);
+    }
+    .beat-segment.downbeat {
+      background: rgba(212,163,115,0.7);
+      box-shadow: 0 0 10px rgba(212,163,115,0.5);
+    }
+
+    #spectrum-container { position: absolute; bottom: 0; left: 0; right: 0; height: 120px; background: rgba(10,10,20,0.9); border-top: 1px solid rgba(107,140,174,0.1); display: flex; align-items: flex-end; justify-content: center; gap: 2px; padding: 10px 20px 20px; z-index: 20; }
+    .spectrum-bar { width: 8px; background: rgba(107,140,174,0.15); border-radius: 1px 1px 0 0; transition: height 0.05s ease-out; position: relative; }
+    .spectrum-bar.active { background: linear-gradient(to top, #a0e8af, #6b8cae); box-shadow: 0 0 10px rgba(160,232,175,0.3); }
+    .spectrum-label { position: absolute; bottom: -18px; left: 50%; transform: translateX(-50%); font-size: 0.55rem; color: #4a5568; white-space: nowrap; }
+
+    #trigger-flash { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); z-index: 30; pointer-events: none; text-align: center; opacity: 0; transition: opacity 0.05s; }
+    #trigger-flash.show { opacity: 1; }
+    .flash-text { font-size: clamp(1.5rem, 6vw, 3rem); color: #a0e8af; text-shadow: 0 0 30px rgba(160,232,175,0.6); letter-spacing: 4px; }
+    .flash-sub { font-family: 'Rajdhani', sans-serif; font-size: 0.8rem; color: #6b8cae; letter-spacing: 4px; margin-top: 4px; }
+
+    #rec-controls { position: absolute; top: 50px; right: 16px; z-index: 25; display: flex; flex-direction: column; gap: 8px; align-items: flex-end; }
+    .rec-btn { padding: 8px 16px; font-size: 0.65rem; letter-spacing: 2px; cursor: pointer; border: 1px solid; background: transparent; touch-action: manipulation; -webkit-appearance: none; }
+    .rec-btn-record { color: #e07a5f; border-color: rgba(224,122,95,0.3); }
+    .rec-btn-record:hover { border-color: #e07a5f; background: rgba(224,122,95,0.1); }
+    .rec-btn-stop { color: #d4a373; border-color: rgba(212,163,115,0.3); }
+    #rec-timer { color: #e07a5f; font-size: 0.8rem; display: none; }
+    #rec-timer.active { display: block; }
+    #dl-link, #share-btn2 { display: none; font-size: 0.65rem; color: #a0e8af; text-decoration: none; border: 1px solid rgba(160,232,175,0.2); padding: 6px 12px; }
+
+    #audio-unlock-game {
+      position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
+      z-index: 50; display: none;
+    }
+    #audio-unlock-game.show { display: block; }
+
+    #cooldown-hud {
+      position: absolute; bottom: 130px; left: 50%; transform: translateX(-50%);
+      display: flex; gap: 12px; z-index: 22; pointer-events: none;
+    }
+    .cd-pill {
+      background: rgba(10,10,20,0.8); border: 1px solid rgba(107,140,174,0.2);
+      padding: 4px 10px; font-size: 0.6rem; color: #4a5568; letter-spacing: 1px;
+      transition: all 0.1s;
+    }
+    .cd-pill.ready { border-color: rgba(160,232,175,0.4); color: #a0e8af; }
+    .cd-pill.cool { border-color: rgba(224,122,95,0.3); color: #e07a5f; }
+  </style>
+</head>
+<body>
+
+<div id="start-screen">
+  <div class="logo">NEON HANDS</div>
+  <div class="sub">SPECTRUM INTERFACE v9</div>
+
+  <div class="panel">
+    <div class="panel-title">// SYSTEM_INIT</div>
+    <button id="btn-load" class="btn btn-green">INITIALIZE</button>
+    <div id="status-load" class="panel-status wait">Standby for initialization</div>
+  </div>
+
+  <div class="panel" id="panel-audio" style="opacity:0.3; pointer-events:none;">
+    <div class="panel-title">// AUDIO_UNLOCK</div>
+    <button id="btn-audio" class="btn btn-amber">UNLOCK AUDIO</button>
+    <div id="status-audio" class="panel-status wait">Initialize first</div>
+    <div style="margin-top:12px;">
+      <div style="color:#333; font-size:0.65rem; letter-spacing:1px;">EXTERNAL SOUND URLs:</div>
+      <input type="text" id="url-kick" placeholder="kick.wav URL">
+      <input type="text" id="url-hihat" placeholder="hihat.wav URL">
+      <input type="text" id="url-bass" placeholder="bass.wav URL">
+      <button id="btn-load-urls" class="btn btn-sm btn-green" style="margin-top:8px;">LOAD</button>
+    </div>
+  </div>
+</div>
+
+<div id="game-ui">
+  <canvas id="composite-canvas"></canvas>
+  <canvas id="fx-canvas"></canvas>
+  <div class="scanlines"></div>
+
+  <div id="hud-layer">
+    <div class="corner tl"></div><div class="corner tr"></div>
+    <div class="corner bl"></div><div class="corner br"></div>
+
+    <div id="top-bar">
+      <div class="top-left">NEON_HANDS_SPECTRUM</div>
+      <div class="top-right">
+        <div class="top-item" id="item-bpm">120 BPM</div>
+        <div class="top-item" id="item-track">
+          <span class="top-dot" id="track-dot"></span>
+          <span id="track-text">STANDBY</span>
+        </div>
+      </div>
+    </div>
+
+    <div id="beat-indicator">
+      <div class="beat-segment" id="beat-0"></div>
+      <div class="beat-segment" id="beat-1"></div>
+      <div class="beat-segment" id="beat-2"></div>
+      <div class="beat-segment" id="beat-3"></div>
+    </div>
+
+    <div id="trigger-flash">
+      <div class="flash-text" id="flash-text"></div>
+      <div class="flash-sub" id="flash-sub"></div>
+    </div>
+
+    <div id="rec-controls">
+      <button id="btn-record" class="rec-btn rec-btn-record">REC</button>
+      <div id="rec-timer">00:00</div>
+      <a id="dl-link" download="neonhands.webm">DOWNLOAD</a>
+      <button id="share-btn2">SHARE</button>
+    </div>
+
+    <div id="audio-unlock-game">
+      <button id="btn-unlock-game" class="btn btn-amber">TAP TO ENABLE SOUND</button>
+    </div>
+
+    <div id="cooldown-hud">
+      <div class="cd-pill" id="cd-kick">KICK</div>
+      <div class="cd-pill" id="cd-hihat">HIHAT</div>
+      <div class="cd-pill" id="cd-bass">BASS</div>
+    </div>
+
+    <div id="spectrum-container">
+      <div class="spectrum-bar" id="bar-0" style="height:4px"><div class="spectrum-label">20Hz</div></div>
+      <div class="spectrum-bar" id="bar-1" style="height:6px"></div>
+      <div class="spectrum-bar" id="bar-2" style="height:8px"></div>
+      <div class="spectrum-bar" id="bar-3" style="height:5px"></div>
+      <div class="spectrum-bar" id="bar-4" style="height:10px"><div class="spectrum-label">KICK</div></div>
+      <div class="spectrum-bar" id="bar-5" style="height:7px"></div>
+      <div class="spectrum-bar" id="bar-6" style="height:12px"></div>
+      <div class="spectrum-bar" id="bar-7" style="height:8px"><div class="spectrum-label">HIHAT</div></div>
+      <div class="spectrum-bar" id="bar-8" style="height:15px"></div>
+      <div class="spectrum-bar" id="bar-9" style="height:6px"></div>
+      <div class="spectrum-bar" id="bar-10" style="height:20px"><div class="spectrum-label">BASS</div></div>
+      <div class="spectrum-bar" id="bar-11" style="height:10px"></div>
+      <div class="spectrum-bar" id="bar-12" style="height:25px"></div>
+      <div class="spectrum-bar" id="bar-13" style="height:8px"></div>
+      <div class="spectrum-bar" id="bar-14" style="height:18px"></div>
+      <div class="spectrum-bar" id="bar-15" style="height:12px"><div class="spectrum-label">16kHz</div></div>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/tone@14.8.49/build/Tone.js"></script>
+<script>
+// ===== TONE.JS AUDIO =====
+let synthKick, synthHihat, synthBass, rawAudioCtx, rawMaster;
+let audioReady = false;
+let useTone = true;
+let audioButtonMode = 'unlock';
+const isIOSLike = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+
+function getToneState() {
+  if (!window.Tone) return 'unavailable';
+  return Tone.getContext?.().rawContext?.state || Tone.context?.state || 'running';
+}
+
+async function ensureAudioUnlocked() {
+  const unlocks = [];
+  if (window.Tone) unlocks.push(Tone.start().catch(() => null));
+  if (rawAudioCtx && rawAudioCtx.state === 'suspended') unlocks.push(rawAudioCtx.resume().catch(() => null));
+  await Promise.all(unlocks);
+  audioReady = (getToneState() === 'running') || (rawAudioCtx && rawAudioCtx.state === 'running');
+  audioUnlockGame.classList.toggle('show', !audioReady);
+  return audioReady;
+}
+
+function initRawAudio() {
+  const AudioContext = window.AudioContext || window.webkitAudioContext;
+  if (!AudioContext) return false;
+  if (!rawAudioCtx) {
+    rawAudioCtx = new AudioContext({ latencyHint: 'interactive' });
+    rawMaster = rawAudioCtx.createGain();
+    rawMaster.gain.value = 0.75;
+    rawMaster.connect(rawAudioCtx.destination);
+  }
+  return true;
+}
+
+async function initToneAudio() {
+  initRawAudio();
+  if (isIOSLike) {
+    useTone = false;
+    return await ensureAudioUnlocked();
+  }
+  try {
+    if (!window.Tone) throw new Error('Tone.js unavailable');
+    await ensureAudioUnlocked();
+
+    synthKick = new Tone.MembraneSynth({
+      pitchDecay: 0.05, octaves: 10,
+      oscillator: { type: 'sine' },
+      envelope: { attack: 0.001, decay: 0.4, sustain: 0.01, release: 1.4, attackCurve: 'exponential' }
+    }).toDestination();
+    synthKick.volume.value = 6;
+
+    synthHihat = new Tone.MetalSynth({
+      frequency: 200, envelope: { attack: 0.001, decay: 0.1, release: 0.01 },
+      harmonicity: 5.1, modulationIndex: 32, resonance: 4000, octaves: 1.5
+    }).toDestination();
+    synthHihat.volume.value = -10;
+
+    synthBass = new Tone.MonoSynth({
+      oscillator: { type: 'square' },
+      envelope: { attack: 0.01, decay: 0.3, sustain: 0.2, release: 0.5 },
+      filterEnvelope: { attack: 0.001, decay: 0.1, sustain: 0.1, baseFrequency: 200, octaves: 2.6 }
+    }).toDestination();
+    synthBass.volume.value = 0;
+
+    audioReady = true;
+    return true;
+  } catch(e) {
+    console.log('Tone.js failed:', e);
+    useTone = false;
+    return await ensureAudioUnlocked();
+  }
+}
+
+function playRawKick() {
+  if (!rawAudioCtx || !rawMaster) return;
+  const now = rawAudioCtx.currentTime;
+  const osc = rawAudioCtx.createOscillator();
+  const gain = rawAudioCtx.createGain();
+  osc.type = 'sine';
+  osc.frequency.setValueAtTime(135, now);
+  osc.frequency.exponentialRampToValueAtTime(45, now + 0.13);
+  gain.gain.setValueAtTime(1, now);
+  gain.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
+  osc.connect(gain).connect(rawMaster);
+  osc.start(now);
+  osc.stop(now + 0.24);
+}
+
+function playRawHihat() {
+  if (!rawAudioCtx || !rawMaster) return;
+  const now = rawAudioCtx.currentTime;
+  const bufferSize = rawAudioCtx.sampleRate * 0.08;
+  const buffer = rawAudioCtx.createBuffer(1, bufferSize, rawAudioCtx.sampleRate);
+  const data = buffer.getChannelData(0);
+  for (let i = 0; i < bufferSize; i++) data[i] = Math.random() * 2 - 1;
+  const noise = rawAudioCtx.createBufferSource();
+  const filter = rawAudioCtx.createBiquadFilter();
+  const gain = rawAudioCtx.createGain();
+  noise.buffer = buffer;
+  filter.type = 'highpass';
+  filter.frequency.value = 6500;
+  gain.gain.setValueAtTime(0.45, now);
+  gain.gain.exponentialRampToValueAtTime(0.001, now + 0.08);
+  noise.connect(filter).connect(gain).connect(rawMaster);
+  noise.start(now);
+  noise.stop(now + 0.09);
+}
+
+function playRawBass() {
+  if (!rawAudioCtx || !rawMaster) return;
+  const now = rawAudioCtx.currentTime;
+  const osc = rawAudioCtx.createOscillator();
+  const gain = rawAudioCtx.createGain();
+  osc.type = 'sawtooth';
+  osc.frequency.setValueAtTime(70, now);
+  osc.frequency.exponentialRampToValueAtTime(48, now + 0.18);
+  gain.gain.setValueAtTime(0.55, now);
+  gain.gain.exponentialRampToValueAtTime(0.001, now + 0.32);
+  osc.connect(gain).connect(rawMaster);
+  osc.start(now);
+  osc.stop(now + 0.34);
+}
+
+function playKick() {
+  if (!audioReady) return;
+  if (useTone && synthKick) synthKick.triggerAttackRelease('C1', '8n');
+  else playRawKick();
+}
+function playHihat() {
+  if (!audioReady) return;
+  if (useTone && synthHihat) synthHihat.triggerAttackRelease('32n', 0.1);
+  else playRawHihat();
+}
+function playBass() {
+  if (!audioReady) return;
+  if (useTone && synthBass) synthBass.triggerAttackRelease('C2', '8n');
+  else playRawBass();
+}
+
+// ===== COOLDOWN SYSTEM =====
+const COOLDOWN_MS = 350;
+let lastTriggerTimes = { kick: 0, hihat: 0, bass: 0 };
+
+function canTrigger(type) {
+  return (Date.now() - lastTriggerTimes[type]) > COOLDOWN_MS;
+}
+function markTriggered(type) {
+  lastTriggerTimes[type] = Date.now();
+  updateCooldownHud();
+}
+
+const cdPills = {
+  kick: document.getElementById('cd-kick'),
+  hihat: document.getElementById('cd-hihat'),
+  bass: document.getElementById('cd-bass')
+};
+function updateCooldownHud() {
+  for (const type of ['kick','hihat','bass']) {
+    const ready = canTrigger(type);
+    cdPills[type].classList.toggle('ready', ready);
+    cdPills[type].classList.toggle('cool', !ready);
+  }
+}
+setInterval(updateCooldownHud, 50);
+
+// ===== BEAT INDICATOR =====
+const BPM = 120;
+const beatSegments = [0,1,2,3].map(i => document.getElementById(`beat-${i}`));
+let beatStartTime = 0;
+function updateBeatIndicator() {
+  if (!isRunning || beatStartTime === 0) return;
+  const beatDuration = 60000 / BPM;
+  const elapsed = Date.now() - beatStartTime;
+  const beatIndex = Math.floor(elapsed / beatDuration) % 4;
+  for (let i = 0; i < 4; i++) {
+    beatSegments[i].classList.toggle('active', i === beatIndex);
+    beatSegments[i].classList.toggle('downbeat', i === 0 && beatIndex === 0);
+  }
+  requestAnimationFrame(updateBeatIndicator);
+}
+
+// ===== MEDIAPIPE =====
+function loadScript(src) {
+  return new Promise((resolve, reject) => {
+    const s = document.createElement('script');
+    s.src = src; s.onload = resolve; s.onerror = () => reject(new Error(src));
+    document.head.appendChild(s);
+  });
+}
+async function loadMediaPipe() {
+  await loadScript('https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js');
+  await loadScript('https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js');
+  await loadScript('https://cdn.jsdelivr.net/npm/@mediapipe/face_mesh/face_mesh.js');
+  return true;
+}
+async function setupCamera() {
+  const stream = await navigator.mediaDevices.getUserMedia({
+    video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 480 } }
+  });
+  video.srcObject = stream;
+  await new Promise(r => { video.onloadedmetadata = r; });
+  await video.play();
+  return true;
+}
+
+let handsModel = null, faceModel = null;
+async function setupTracking() {
+  handsModel = new window.Hands({ locateFile: (f) => `https://cdn.jsdelivr.net/npm/@mediapipe/hands/${f}` });
+  handsModel.setOptions({ maxNumHands: 2, modelComplexity: 1, minDetectionConfidence: 0.5, minTrackingConfidence: 0.5 });
+  faceModel = new window.FaceMesh({ locateFile: (f) => `https://cdn.jsdelivr.net/npm/@mediapipe/face_mesh/${f}` });
+  faceModel.setOptions({ maxNumFaces: 1, refineLandmarks: true, minDetectionConfidence: 0.5, minTrackingConfidence: 0.5 });
+  handsModel.onResults(onHands);
+  faceModel.onResults(onFace);
+  return true;
+}
+
+// ===== DOM =====
+const startScreen = document.getElementById('start-screen');
+const btnLoad = document.getElementById('btn-load');
+const btnAudio = document.getElementById('btn-audio');
+const panelAudio = document.getElementById('panel-audio');
+const statusLoad = document.getElementById('status-load');
+const statusAudio = document.getElementById('status-audio');
+const gameUi = document.getElementById('game-ui');
+const video = document.createElement('video');
+video.playsInline = true; video.muted = true;
+const compositeCanvas = document.getElementById('composite-canvas');
+const compositeCtx = compositeCanvas.getContext('2d');
+const fxCanvas = document.getElementById('fx-canvas');
+const fxCtx = fxCanvas.getContext('2d');
+const trackDot = document.getElementById('track-dot');
+const trackText = document.getElementById('track-text');
+const flashText = document.getElementById('flash-text');
+const flashSub = document.getElementById('flash-sub');
+const flashEl = document.getElementById('trigger-flash');
+const audioUnlockGame = document.getElementById('audio-unlock-game');
+const btnUnlockGame = document.getElementById('btn-unlock-game');
+
+// ===== SPECTRUM =====
+const spectrumBars = [];
+for (let i = 0; i < 16; i++) spectrumBars.push(document.getElementById(`bar-${i}`));
+let spectrumData = new Array(16).fill(4);
+
+function updateSpectrum(triggerType) {
+  for (let i = 0; i < 16; i++) {
+    spectrumData[i] = Math.max(4, spectrumData[i] * 0.92);
+    spectrumBars[i].classList.remove('active');
+  }
+  if (triggerType === 'kick') {
+    for (let i = 3; i <= 6; i++) { spectrumData[i] = Math.min(80, spectrumData[i] + 60); spectrumBars[i].classList.add('active'); }
+  } else if (triggerType === 'hihat') {
+    for (let i = 12; i <= 15; i++) { spectrumData[i] = Math.min(100, spectrumData[i] + 70); spectrumBars[i].classList.add('active'); }
+  } else if (triggerType === 'bass') {
+    for (let i = 0; i <= 3; i++) { spectrumData[i] = Math.min(90, spectrumData[i] + 65); spectrumBars[i].classList.add('active'); }
+  }
+  for (let i = 0; i < 16; i++) spectrumBars[i].style.height = spectrumData[i] + 'px';
+}
+
+// ===== STATE =====
+let isRunning = false, appLoaded = false;
+let prevHands = {}, prevNose = null, lastFaceTime = 0;
+let gestureStates = { kick: {}, hihat: {}, bass: 'idle' };
+const MIRROR_SELFIE_VIEW = true;
+
+function mirrorX(x) { return MIRROR_SELFIE_VIEW ? 1 - x : x; }
+function handPoint(lm, index = 0) {
+  return { x: mirrorX(lm[index].x) * window.innerWidth, y: lm[index].y * window.innerHeight };
+}
+function correctedHandLabel(label, fallback) {
+  if (label === 'Left') return 'Right';
+  if (label === 'Right') return 'Left';
+  return fallback || 'Unknown';
+}
+function getGestureState(type, handKey) { return gestureStates[type][handKey] || 'idle'; }
+function setGestureState(type, handKey, state) { gestureStates[type][handKey] = state; }
+
+// ===== COMPOSITE RENDER =====
+function resizeCanvases() {
+  const w = window.innerWidth, h = window.innerHeight;
+  compositeCanvas.width = w; compositeCanvas.height = h;
+  fxCanvas.width = w; fxCanvas.height = h;
+}
+
+let handsResults = null;
+
+function renderComposite() {
+  if (!isRunning) return requestAnimationFrame(renderComposite);
+  const w = compositeCanvas.width, h = compositeCanvas.height;
+  compositeCtx.fillStyle = '#0a0a14'; compositeCtx.fillRect(0, 0, w, h);
+
+  if (video.readyState >= 2) {
+    compositeCtx.save();
+    compositeCtx.translate(w, 0); compositeCtx.scale(-1, 1);
+    compositeCtx.globalAlpha = 0.4;
+    compositeCtx.drawImage(video, 0, 0, w, h);
+    compositeCtx.restore();
+  }
+
+  if (handsResults && handsResults.multiHandLandmarks) {
+    for (let i = 0; i < handsResults.multiHandLandmarks.length; i++) {
+      const lm = handsResults.multiHandLandmarks[i];
+      const handLabel = correctedHandLabel(handsResults.multiHandedness?.[i]?.label, `Hand${i}`);
+      const isLeft = handLabel === 'Left';
+      const color = isLeft ? '#a0e8af' : '#6b8cae';
+      compositeCtx.strokeStyle = color; compositeCtx.lineWidth = 2; compositeCtx.shadowColor = color; compositeCtx.shadowBlur = 8;
+      const conns = [[0,1],[1,2],[2,3],[3,4],[0,5],[5,6],[6,7],[7,8],[0,9],[9,10],[10,11],[11,12],[0,13],[13,14],[14,15],[15,16],[0,17],[17,18],[18,19],[19,20],[5,9],[9,13],[13,17]];
+      for (const [a,b] of conns) { compositeCtx.beginPath(); compositeCtx.moveTo(mirrorX(lm[a].x)*w, lm[a].y*h); compositeCtx.lineTo(mirrorX(lm[b].x)*w, lm[b].y*h); compositeCtx.stroke(); }
+      compositeCtx.fillStyle = '#fff'; compositeCtx.shadowBlur = 0;
+      for (const p of lm) { compositeCtx.beginPath(); compositeCtx.arc(mirrorX(p.x)*w, p.y*h, 3, 0, Math.PI*2); compositeCtx.fill(); }
+    }
+  }
+
+  compositeCtx.drawImage(fxCanvas, 0, 0);
+  requestAnimationFrame(renderComposite);
+}
+
+// ===== FX =====
+let particles = [], shockwaves = [];
+function spawnParticles(color, count, x, y) {
+  for (let i = 0; i < count; i++) particles.push({ x, y, vx: (Math.random()-0.5)*10, vy: (Math.random()-0.5)*10, life: 1, color, size: Math.random()*4+1 });
+}
+function spawnShockwave(x, y, color) { shockwaves.push({ x, y, r: 8, alpha: 0.9, color, w: 2 }); }
+function drawFx() {
+  if (!isRunning) return requestAnimationFrame(drawFx);
+  const w = fxCanvas.width, h = fxCanvas.height;
+  fxCtx.clearRect(0, 0, w, h);
+  for (let i = particles.length-1; i>=0; i--) {
+    const p = particles[i]; p.x += p.vx; p.y += p.vy; p.life *= 0.9;
+    fxCtx.globalAlpha = p.life * 0.6; fxCtx.fillStyle = p.color;
+    fxCtx.beginPath(); fxCtx.arc(p.x, p.y, p.size, 0, Math.PI*2); fxCtx.fill();
+    if (p.life < 0.05) particles.splice(i, 1);
+  }
+  for (let i = shockwaves.length-1; i>=0; i--) {
+    const s = shockwaves[i]; s.r += 10; s.alpha *= 0.88;
+    fxCtx.globalAlpha = s.alpha * 0.5; fxCtx.strokeStyle = s.color; fxCtx.lineWidth = s.w;
+    fxCtx.beginPath(); fxCtx.arc(s.x, s.y, s.r, 0, Math.PI*2); fxCtx.stroke();
+    if (s.alpha < 0.05) shockwaves.splice(i, 1);
+  }
+  fxCtx.globalAlpha = 1; requestAnimationFrame(drawFx);
+}
+
+function showFlash(text, sub, color) {
+  flashText.textContent = text; flashText.style.color = color;
+  flashText.style.textShadow = `0 0 30px ${color}`;
+  flashSub.textContent = sub; flashEl.classList.add('show');
+  setTimeout(() => flashEl.classList.remove('show'), 300);
+}
+
+// ===== GESTURES =====
+function isCurled(lm, tip, pip) { return lm[tip].y > lm[pip].y; }
+
+function onHands(results) {
+  handsResults = results;
+  const has = results.multiHandLandmarks && results.multiHandLandmarks.length > 0;
+  if (has) { trackDot.classList.add('on'); trackText.textContent = 'ACTIVE'; trackText.style.color = '#a0e8af'; }
+  if (!results.multiHandLandmarks) {
+    prevHands = {};
+    return;
+  }
+
+  const seenHands = new Set();
+  for (let i = 0; i < results.multiHandLandmarks.length; i++) {
+    const lm = results.multiHandLandmarks[i];
+    const handKey = correctedHandLabel(results.multiHandedness?.[i]?.label, `Hand${i}`);
+    const prev = prevHands[handKey];
+    const fx = handPoint(lm, 0);
+    seenHands.add(handKey);
+    let velocity = 0, downward = false, upward = false;
+    if (prev) {
+      const dx = lm[0].x - prev[0].x; const dy = lm[0].y - prev[0].y;
+      velocity = Math.sqrt(dx*dx + dy*dy); downward = dy > 0.008; upward = dy < -0.005;
+    }
+    const fist = isCurled(lm,8,6) && isCurled(lm,12,10) && isCurled(lm,16,14) && isCurled(lm,20,18);
+    const indexOnly = lm[8].y < lm[6].y && isCurled(lm,12,10) && isCurled(lm,16,14) && isCurled(lm,20,18);
+    const handOpen = !isCurled(lm,8,6) && !isCurled(lm,12,10) && !isCurled(lm,16,14) && !isCurled(lm,20,18);
+
+    if (canTrigger('kick') && getGestureState('kick', handKey) === 'idle' && fist && downward && velocity > 0.015) {
+      setGestureState('kick', handKey, 'triggered');
+      markTriggered('kick');
+      playKick();
+      showFlash('KICK', 'FIST PUNCH', '#a0e8af');
+      spawnShockwave(fx.x, fx.y, '#a0e8af');
+      updateSpectrum('kick');
+    } else if (getGestureState('kick', handKey) === 'triggered' && (handOpen || upward || !fist)) {
+      setGestureState('kick', handKey, 'idle');
+    }
+
+    if (canTrigger('hihat') && getGestureState('hihat', handKey) === 'idle' && indexOnly && downward && velocity > 0.012) {
+      setGestureState('hihat', handKey, 'triggered');
+      markTriggered('hihat');
+      playHihat();
+      showFlash('HIHAT', 'INDEX TAP', '#6b8cae');
+      spawnParticles('#6b8cae', 20, fx.x, fx.y);
+      updateSpectrum('hihat');
+    } else if (getGestureState('hihat', handKey) === 'triggered' && (handOpen || upward || !indexOnly)) {
+      setGestureState('hihat', handKey, 'idle');
+    }
+
+    prevHands[handKey] = lm;
+  }
+  for (const key of Object.keys(prevHands)) if (!seenHands.has(key)) delete prevHands[key];
+}
+
+function onFace(results) {
+  const has = results.multiFaceLandmarks && results.multiFaceLandmarks.length > 0;
+  if (has) {
+    lastFaceTime = Date.now();
+    const nose = results.multiFaceLandmarks[0][1];
+    if (prevNose !== null) {
+      const dy = nose.y - prevNose; const velocity = Math.abs(dy);
+      const headUp = dy < -0.003;
+      if (canTrigger('bass') && gestureStates.bass === 'idle' && dy > 0.005 && velocity > 0.005) {
+        gestureStates.bass = 'triggered';
+        markTriggered('bass');
+        playBass();
+        showFlash('BASS', 'HEAD NOD', '#d4a373');
+        spawnParticles('#d4a373', 30, window.innerWidth/2, window.innerHeight/2 + 100);
+        updateSpectrum('bass');
+      } else if (gestureStates.bass === 'triggered' && headUp) {
+        gestureStates.bass = 'idle';
+      }
+    }
+    prevNose = nose.y;
+  } else if (Date.now() - lastFaceTime > 2000) {
+    if (!trackText.textContent.includes('ACTIVE')) {
+      trackText.textContent = 'STANDBY'; trackText.style.color = '#4a5568'; trackDot.classList.remove('on');
+    }
+  }
+}
+
+// ===== PROCESSING =====
+let frameCount = 0;
+async function processLoop() {
+  if (!isRunning) return;
+  frameCount++;
+  if (frameCount % 2 === 0 && video.readyState >= 2) {
+    try { await handsModel.send({ image: video }); } catch(e) {}
+  }
+  if (frameCount % 2 === 0 && video.readyState >= 2) {
+    try { await faceModel.send({ image: video }); } catch(e) {}
+  }
+  requestAnimationFrame(processLoop);
+}
+
+// ===== RECORDING =====
+let isRecording = false, recInterval = null, recSeconds = 0;
+const MAX_REC = 15;
+let mediaRecorder = null, mediaChunks = [];
+const hasMediaRecorder = typeof MediaRecorder !== 'undefined';
+
+const btnRecord = document.getElementById('btn-record');
+const recTimer = document.getElementById('rec-timer');
+const dlLink = document.getElementById('dl-link');
+const shareBtn2 = document.getElementById('share-btn2');
+
+function getSupportedMimeType() {
+  const types = [
+    'video/mp4',
+    'video/mp4; codecs=avc1.42E01E',
+    'video/webm; codecs=vp9',
+    'video/webm; codecs=vp8',
+    'video/webm'
+  ];
+  for (const t of types) {
+    if (MediaRecorder.isTypeSupported(t)) return t;
+  }
+  return null;
+}
+
+function startRecording() {
+  if (!hasMediaRecorder) {
+    alert('Recording not supported on this browser');
+    return;
+  }
+  const mimeType = getSupportedMimeType();
+  if (!mimeType) {
+    alert('No supported video format found. Try iOS 14.3+');
+    return;
+  }
+
+  isRecording = true; recSeconds = 0; mediaChunks = [];
+  try {
+    const stream = compositeCanvas.captureStream(30);
+    mediaRecorder = new MediaRecorder(stream, { mimeType });
+    mediaRecorder.ondataavailable = (e) => { if (e.data.size > 0) mediaChunks.push(e.data); };
+    mediaRecorder.onstop = () => {
+      const blob = new Blob(mediaChunks, { type: mimeType });
+      const ext = mimeType.includes('mp4') ? 'mp4' : 'webm';
+      const url = URL.createObjectURL(blob);
+      dlLink.href = url;
+      dlLink.download = `neonhands.${ext}`;
+      dlLink.style.display = 'inline';
+      dlLink.textContent = `DOWNLOAD .${ext.toUpperCase()}`;
+      if (navigator.canShare && navigator.canShare({ files: [new File([blob], `neonhands.${ext}`, { type: mimeType })] })) {
+        shareBtn2.style.display = 'inline';
+        shareBtn2.onclick = async () => {
+          try { await navigator.share({ files: [new File([blob], `neonhands.${ext}`, { type: mimeType })], title: 'NeonHands' }); } catch(e) {}
+        };
+      }
+    };
+    mediaRecorder.onerror = (e) => {
+      console.error('MediaRecorder error:', e);
+      stopRecording();
+      alert('Recording error: ' + e.message);
+    };
+    mediaRecorder.start(100);
+  } catch(e) {
+    console.error('Start recording failed:', e);
+    alert('Cannot start recording: ' + e.message);
+    isRecording = false;
+    return;
+  }
+
+  recTimer.textContent = '00:00'; recTimer.classList.add('active');
+  btnRecord.textContent = 'STOP'; btnRecord.classList.remove('rec-btn-record'); btnRecord.classList.add('rec-btn-stop');
+  trackDot.classList.add('rec');
+  recInterval = setInterval(() => {
+    recSeconds++;
+    const m = String(Math.floor(recSeconds/60)).padStart(2,'0');
+    const s = String(recSeconds%60).padStart(2,'0');
+    recTimer.textContent = `${m}:${s}`;
+    if (recSeconds >= MAX_REC) stopRecording();
+  }, 1000);
+}
+
+function stopRecording() {
+  isRecording = false;
+  if (recInterval) clearInterval(recInterval);
+  btnRecord.textContent = 'REC'; btnRecord.classList.remove('rec-btn-stop'); btnRecord.classList.add('rec-btn-record');
+  trackDot.classList.remove('rec'); recTimer.classList.remove('active');
+  if (mediaRecorder && mediaRecorder.state !== 'inactive') {
+    try { mediaRecorder.stop(); } catch(e) {}
+  }
+}
+
+btnRecord.addEventListener('click', function(e) {
+  e.preventDefault(); e.stopPropagation();
+  if (this.classList.contains('rec-btn-stop')) stopRecording(); else startRecording();
+});
+btnRecord.addEventListener('touchstart', function(e) {
+  e.preventDefault(); e.stopPropagation();
+  if (this.classList.contains('rec-btn-stop')) stopRecording(); else startRecording();
+}, { passive: false });
+
+// ===== STARTUP =====
+btnLoad.addEventListener('click', async () => {
+  btnLoad.disabled = true; btnLoad.textContent = 'INITIALIZING...';
+  try {
+    statusLoad.textContent = 'Loading MediaPipe...';
+    await loadMediaPipe(); statusLoad.textContent = 'MediaPipe OK';
+    statusLoad.textContent = 'Starting camera...'; await setupCamera(); statusLoad.textContent = 'Camera OK';
+    statusLoad.textContent = 'Init tracking...'; await setupTracking(); statusLoad.textContent = 'Tracking OK';
+
+    appLoaded = true; isRunning = true;
+    beatStartTime = Date.now();
+    resizeCanvases(); window.addEventListener('resize', resizeCanvases);
+    gameUi.style.display = 'block';
+    requestAnimationFrame(processLoop);
+    requestAnimationFrame(renderComposite);
+    requestAnimationFrame(drawFx);
+    requestAnimationFrame(updateBeatIndicator);
+
+    panelAudio.style.opacity = '1'; panelAudio.style.pointerEvents = 'auto';
+    statusLoad.textContent = 'System ready. Unlock audio.'; statusLoad.className = 'panel-status ok';
+    btnLoad.textContent = 'READY';
+  } catch(e) {
+    statusLoad.textContent = 'Error: ' + e.message; statusLoad.className = 'panel-status err';
+    btnLoad.disabled = false; btnLoad.textContent = 'RETRY';
+  }
+});
+
+btnAudio.addEventListener('click', async () => {
+  if (audioButtonMode === 'engage') {
+    await ensureAudioUnlocked();
+    startScreen.style.display = 'none';
+    if (!audioReady) audioUnlockGame.classList.add('show');
+    return;
+  }
+
+  const ok = await initToneAudio();
+  if (!ok) { statusAudio.textContent = 'Audio init failed'; statusAudio.className = 'panel-status err'; return; }
+
+  statusAudio.textContent = 'Audio unlocked. Testing...'; statusAudio.className = 'panel-status ok';
+
+  playKick();
+  setTimeout(() => { statusAudio.textContent = 'Kick OK'; }, 200);
+  setTimeout(() => { playHihat(); statusAudio.textContent = 'Hihat OK'; }, 600);
+  setTimeout(() => { playBass(); statusAudio.textContent = 'Bass OK'; }, 1000);
+  setTimeout(() => {
+    statusAudio.textContent = 'All systems ready.';
+    btnAudio.textContent = 'ENGAGE';
+    audioButtonMode = 'engage';
+  }, 1400);
+});
+
+btnUnlockGame.addEventListener('click', async () => {
+  await ensureAudioUnlocked();
+  audioUnlockGame.classList.remove('show');
+  playKick();
+});
+
+gameUi.addEventListener('touchstart', async () => {
+  await ensureAudioUnlocked();
+}, { passive: true });
+gameUi.addEventListener('click', async () => {
+  await ensureAudioUnlocked();
+});
+
+document.getElementById('btn-load-urls').addEventListener('click', async () => {
+  statusAudio.textContent = 'External sounds not supported with Tone.js synth';
+  statusAudio.className = 'panel-status wait';
+});
+
+document.body.addEventListener('touchmove', e => e.preventDefault(), { passive: false });
+console.log('NeonHands v9 loaded');
+</script>
+
+</body>
+</html>
